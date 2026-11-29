@@ -2,9 +2,9 @@
 
 # seabun!
 
-![seabun logo. a rounded sea bunny shape with a wave-like pattern in the middle of the face.](images/seabun.png?raw=true "seabun")
-
-<img src="images/seabun.png" alt="seabun logo. a rounded sea bunny shape with a wave-like pattern in the middle of the face.">
+<p align="center">
+  <img src="images/seabun.png" alt="seabun logo. a rounded sea bunny shape with a wave-like pattern in the middle of the face." width="450" height="450">
+</p>
 
 -----
 
