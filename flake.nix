@@ -4,47 +4,49 @@
 {
   description = "Seabun development shell/environment; everything included ( + micro)";
   
-  inputs.nixpkgs = {
-    url = "https://github.com/NixOS/nixpkgs/archive/549bd84d6279f9852cae6225e372cc67fb91a4c1.tar.gz";
-    #sha256 = "sha256-hGdgeU2Nk87RAuZyYjyDjFL6LK7dAZN5RE9+hrDTkDU=";
+  inputs = {
+    nixpkgs.url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
+    flake-utils.url = "github:numtide/flake-utils";
   };
   
   outputs =
-    inputs@{ self, nixpkgs, ... }:
-    let
-      system = "x86_64-linux"; # idk how to add more, if you're not on x86_64 use `nix-shell`
-      pkgs = import nixpkgs { inherit system; };
-      
-      # text editor; replace it with your preferred one, maybe
-      useEditor = pkgs.micro;
-      llvm21 = pkgs.llvmPackages_21;
-    in
-    {
-      devShells.${system}.default = pkgs.mkShell {
-        name = "seabun-dev-flake";
+    { self, nixpkgs, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (
+    system:
+      let
+        pkgs = import nixpkgs { inherit system; };
         
-        packages = (with pkgs; [
-          #qemu # for testing other architectures
-          libtinfo
+        llvm21 = pkgs.llvmPackages_21;
+      in
+      {
+        devShells.default = pkgs.mkShell {
+          name = "seabun-dev-flake";
           
-          # rust components
-          cargo
-          rustc
-          rustfmt
-          rust-analyzer
-          clippy
-        ])
-        ++ (with llvm21; [
-          lld # llvm linker
-          libllvm # necessary for the llvm-sys crate
-        ])
-        ++ [ useEditor ];
-        
-        shellHook = ''
-          echo '* run "cargo clippy -- -A warnings" to see if there are any errors'
-          echo '* to get a full diagnostic, omit everything starting from the "--"'
-        '';
-      };
-    };
+          packages = with pkgs; [
+            #qemu # for testing other architectures
+            libtinfo
+            just
+            
+            # rust components
+            cargo
+            rustc
+            rustfmt
+            rust-analyzer
+            clippy
+            
+            # LLVM stuff
+            llvm21.lld
+            llvm21.libllvm
+            llvm21.llvm
+          ];
+          
+          shellHook = ''
+            echo '* run "just clippy" to see if there are any errors'
+            echo '* run "just clippy-full" to get a full diagnostic'
+            echo '* run "just -l" to list all available recipes'
+          '';
+        };
+      }
+    );
 }
 

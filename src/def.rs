@@ -43,11 +43,12 @@ pub struct CodePos(pub usize, pub usize);
 #[repr(u8)]
 pub enum TokenKind {
     /* SYMBOL-BASED TOKENS */
+    
     #[regex(r";[^\x00-\x1F]*", priority = 110)]
     Comment, // ; a line comment
     
-    #[regex(r";[*][^\x00-\x1F]+?", priority = 120)]
-    Doc, // ;? doc comment
+    #[regex(r";;[^\x00-\x1F]+?", priority = 120)]
+    Doc, // ;; doc comment
     
     #[regex("[.]", priority = 100)]
     ExprEnd, // end of an expression
@@ -140,7 +141,8 @@ pub enum TokenKind {
     #[regex(r"~\\", priority = 100)]
     BitXor, // a ~\ b
     
-    /* KEYWORS-BASED TOKENS */
+    /* LETTER-BASED TOKENS */
+    
     #[regex("show", priority = 60)]
     Show, // print an array of chr-compatible elements to screen (no newline)
     
@@ -244,6 +246,9 @@ pub enum Expr {
     /// empty expression; throws an error in declarations
     Empty,
     
+    /// zero-size value
+    Void,
+    
     /// signed integer
     Num(i128),
     
@@ -266,23 +271,26 @@ pub enum Expr {
     Name(EcoString),
     
     
-    // ----- SIMPLE COMPUND EXPRESSIONS -----
+    // ----- SIMPLE COMPOUND EXPRESSIONS -----
     // they produce a concrete value and kind
     
-    /// a code block: { f!. }
+    /// code blocks produce either 
     Block(EcoVec<Expr>),
     
     /// tuple literal. e.g: {{1, 2}}, {{'a', 62, }}
     Tup(EcoVec<Expr>),
     
     /// array
-    Arr(EcoVec<Expr>, VarKind), // varkind = first value's varkind
+    Arr(EcoVec<Expr>, VarKind), // this varkind is the first value's kind
     
     /// record literal. e.g: rec: x num!
-    Rec(EcoVec<(EcoString, Expr, VarKind)>), // TODO: figure out if this would work
+    Rec(HashMap<EcoString, (Expr, VarKind)>), // TODO: figure out if this would work
     
-    /// enum
-    Enum(/* how do i represent this..? */), // TODO: fucking figure it out already
+    /// field/element access literal. e.g: a#b, a[1], a{{1}}
+    Access {
+        from: Box<Expr>, // name, array,
+        get: Box<Expr>,
+    },
     
     /// function literal. e.g: fun: arg num do, fun -> chr do, fun: arg num -> chr do
     Fun {
@@ -292,7 +300,7 @@ pub enum Expr {
     },
     
     /// arithmetic operation
-    NumOp {
+    MatOp {
         // x+y, x-y, x*y, x/y, x^x, x%x
         left: Box<Expr>,
         right: Box<Expr>,
@@ -380,7 +388,7 @@ pub enum VarKind {
     Fun(HashMap<EcoString, VarKind>, Box<VarKind>),
     
     // these is the equivalent of a rust unit
-    Unit,
+    Void,
     
     // resolves in the AST's second pass; if not, throws error
     Unknown,
@@ -397,6 +405,7 @@ pub enum NBit {
     TSize,
 }
 
+/*
 // is the def's variable kind unique?
 #[derive(Clone, Debug, PartialEq)]
 #[repr(u8)]
@@ -404,14 +413,16 @@ pub enum UniqueKind {
     Yes,
     No,
 }
+*/
 
 // TODO: use this instead of "is_mut"
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum BindKind {
-    Value,
-    MutValue,
-    Define,
+    Immutable,
+    Mutable,
+    /// this bool tells us if it should be a unique tipe
+    Define, // Define (unique by default)
 }
 
 /// converts lex's captures to "Token"s
@@ -443,9 +454,8 @@ pub fn tokenize(lex: &mut Lexer<TokenKind>) -> EcoVec<Token> {
 
 
 impl Expr {
-    // TODO: implement AST v2 using this to check if an expr is Expr::Empty
     #[inline]
-    pub fn check(&self) -> bool {
+    pub fn empty(&self) -> bool {
         *self == Self::Empty
     }
 }

@@ -121,7 +121,6 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
     }
 
     let mut i: usize = 0;
-    let mut expr_depth: usize = 0;
     let mut expr_stack = EcoVec::<Expr>::new();
 
     // NOTE: the idea is to make "res" recover with merges (like, an operation + value = operation with one operand)
@@ -144,17 +143,24 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                 //i += parenspan.len();
 
                 expr_stack.push(res);
-                expr_depth += 1;
                 res = Expr::Empty;
                 // parse_val on everything until a ")"
-            },
+            }
+            
+            Token {
+                kind: TokenKind::LBrace,
+                pos,
+                ..
+            } => {
+                
+            }
 
             Token {
                 kind: TokenKind::RParen,
                 pos,
                 ..
             } => {
-                if expr_depth < 1 {
+                if expr_stack.len() < 1 {
                     malformed("parenthesized expression", *pos);
                 }
 
@@ -163,9 +169,9 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                         eprintln!("None on expr_stack after checking, wtf?");
                         std::process::exit(3)
                     });
-
-
-            },
+                
+                unimp(*pos);
+            }
 
             Token {
                 kind: TokenKind::Word,
@@ -178,12 +184,46 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                 literal,
                 pos,
             } => {
-                expr_stack.push(Expr::Num(
+                let num = Expr::Num(
                     literal
                         .parse::<i128>()
                         .unwrap_or_else(|_| malformed("num literal", *pos)),
-                ));
-            },
+                );
+                if let Some(last) = expr_stack.pop() {
+                    match last {
+                        Expr::MatOp {left, right, op } if !left.empty() && right.empty()
+                        => expr_stack.push(Expr::MatOp {
+                            left: left,
+                            right: Box::new(num),
+                            op: op,
+                        }),
+                        
+                        Expr::LogOp { left, right, op } if !left.empty() && right.empty()
+                        => expr_stack.push(Expr::LogOp {
+                            left: left,
+                            right: Box::new(num),
+                            op: op,
+                        }),
+                        
+                        Expr::BitOp { left, right, op } if !left.empty() && right.empty()
+                        => expr_stack.push(Expr::BitOp {
+                            left: left,
+                            right: Box::new(num),
+                            op: op,
+                        }),
+                        
+                        Expr::Access { from, get } if !from.empty() && get.empty()
+                        => expr_stack.push(Expr::Access {
+                            from: from,
+                            get: Box::new(num),
+                        }),
+                        
+                        _ => unimp(*pos),
+                    }
+                } else {
+                    expr_stack.push(num);
+                }
+            }
 
             Token {
                 kind: TokenKind::Error,
@@ -195,12 +235,13 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                 kind: TokenKind::ExprEnd,
                 ..
             } => {
-                if expr_depth < 1 {
+                // URGENT: just no. make it work with non-recursive approach.
+                if expr_stack.len() < 1 {
                     return res;
                 } else {
                     unimp(errpos);
                 }
-            },
+            }
 
             _ => malformed("expression (if malformed, probably missing a delimeter)", value[0].pos),
         }
@@ -212,13 +253,13 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
         ideas:
             - parse tokens as if they were characters
             - no operator precedence; pure LtR with precedence for parenthesized expressions
-            - LParen => increase expr_depth
-            - RParen => decrease expr_depth. return when 0, error if less
+            - LParen => increase expr_stack.len()
+            - RParen => decrease expr_stack.len(). return when 0, error if less
     */
     
     //unimplemented!();
     
-    if res.check() {
+    if !res.empty() {
         return res;
     } else {
         return expr_stack

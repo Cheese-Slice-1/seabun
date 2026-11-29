@@ -2,7 +2,9 @@
 
 # seabun!
 
-###### (todo: logo image)
+![seabun logo. a rounded sea bunny shape with a wave-like pattern in the middle of the face.](images/seabun.png?raw=true "seabun")
+
+<img src="images/seabun.png" alt="seabun logo. a rounded sea bunny shape with a wave-like pattern in the middle of the face.">
 
 -----
 
@@ -14,16 +16,18 @@ i'm designing it to be as low-level-but-also-readable as i can, and i'm planing 
 
 ### design philosophy
 
-seabun aims to be _different_ (not better, not cool, just different), breaking some common practices for the sole purpose of diverging from "the norm" (and because i want to heheheh)
+seabun aims to be _different_ (not better, not cool, just different), breaking some common practices for the sole purpose of diverging from "the norm" (and because i want to heheheh), so it's a very opinionated language (if you couldn't tell already lol).
 
 some of these "strange" design choices include:
 
-- having main be a keyword followed by a single expression (similar to a label)
+- main is an expression itself, it's not a function.
   - `main ...`
   - `main { ... }`
 - using a period (.) instead of a semicolon (;)
 - using `¬` instead of `!` for "not"
-- making lambdas the default function type
+- making boolean operaions the "default", and base bit-wise operations' appearance on them
+  - for example, unlike C and co.'s bitwise `&` and logical `&&`, you have bitwise `~&` and logical `&`
+- making all functions be closures (like C's function pointers)
 - using `: ...`, `: ... !` and `: ... ?` instead of `( ... )` when calling and defining functions
   - `let f = fun: x T, ... do ...`
   - `let f = fun: x T, ... { ... }`

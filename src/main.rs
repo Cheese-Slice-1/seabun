@@ -28,7 +28,8 @@ fn main() {
     
     //println!("{:#?}", tokens_spanned);
     
-    let prim_ast = make_ast(tokens_spanned);
+    let prog_ast = make_ast(tokens_spanned);
     
-    println!("{:#?}", prim_ast)
+    println!("{:#?}", prog_ast)
 }
+
