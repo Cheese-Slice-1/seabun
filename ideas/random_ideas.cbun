@@ -21,7 +21,7 @@ let s3 @chr. ; (*) c style string
 def my_data rec: title str, content str.
 
 let data1 my_data.
-let data2 []my_data. ; slice of struct
+let data2 []my_data. ; slice of structs
 let data3 @my_data. ; pointer to struct
 
 let my_cute_function = fun -> str give "i'm cute". ; when only one expression??

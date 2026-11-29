@@ -270,18 +270,20 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
 
 pub fn to_varkind(toks: EcoVec<Token>, errpos: CodePos) -> VarKind {
     // predefined literals
-    if toks.len() < 2 {
+    if toks.len() <= 1 {
         let Some(tok) = toks.first() else {
             return VarKind::Unknown;
         };
 
         return match &tok.literal[..] {
+            "nil" => VarKind::Nil,
             "num" => VarKind::Num(NBit::TSize),
+            "unum" => VarKind::Unum(NBit::TSize),
             "dot" => VarKind::Dot(NBit::TSize),
             "chr" => VarKind::Chr(NBit::T8),
             "str" => VarKind::Str(NBit::T8),
             "bln" => VarKind::Bln(NBit::T8),
-            _ => VarKind::Unknown, // non-primitive (custom/alias)
+            _ => VarKind::Custom(tok.literal), // non-primitive (custom/alias)
         };
     }
 
@@ -294,15 +296,24 @@ pub fn to_varkind(toks: EcoVec<Token>, errpos: CodePos) -> VarKind {
     for (i, tok) in toks.iter().enumerate() {
         println!("{i}) {tok:#?}");
         
+        let mut detected_t = VarKind::Unknown;
+        let mut level = 0; // how deep are we?
+        
         match tok {
             Token {
-                kind: TokenKind::LBracket,
+                kind: TokenKind::LDblBracket,
                 pos,
                 ..
             } => unimp(*pos),
             
             Token {
-                kind: TokenKind::RBracket,
+                kind: TokenKind::RDblBracket,
+                pos,
+                ..
+            } => unimp(*pos),
+            
+            Token {
+                kind: TokenKind::Fun,
                 pos,
                 ..
             } => unimp(*pos),

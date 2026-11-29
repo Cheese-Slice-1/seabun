@@ -56,11 +56,17 @@ pub enum TokenKind {
     #[regex(",", priority = 100)]
     Comma, // separates expressions
     
+    #[regex(",,", priority = 100)]
+    DblComma, // like Rust's ..
+    
+    #[regex(",,=", priority = 100)]
+    DblCommaEq, // like Rust's ..=
+    
     #[regex("=", priority = 100)]
-    Equal, // usu. used for assigning bindings
+    Equal, // usu. used for bindings
     
     #[regex(":", priority = 100)]
-    Colon, // separates name from parameter/argument list
+    Colon, // separates fun or function name from parameter/argument list
     
     #[regex("!", priority = 100)]
     Bang, // ends parameter/argument list
@@ -174,7 +180,7 @@ pub enum TokenKind {
     If, // if _ (in|is _) _ (else _)
     
     #[regex("when", priority = 60)]
-    When, // when (_ in|is) _ -> _, ...(, else _) ; AKA switch/match
+    When, // when (_) (in|is) _ -> _, ...(, else _) ; AKA switch/match
     
     #[regex("else", priority = 60)]
     Else,
@@ -188,13 +194,22 @@ pub enum TokenKind {
     #[regex("for", priority = 60)]
     For, // for _ in _ _
     
+    #[regex("is", priority = 60)]
+    Is, // x is num, x is bln
+    
+    #[regex("in", priority = 60)]
+    In, // x in [1, 2, 3], x in 1,,4
+    
     #[regex("do", priority = 60)]
-    Do, // aka single-expression code block
+    Do, // single-expression code block
     
     #[regex("get", priority=60)]
-    Get,
+    Get, // planned module import keyword
     
     /* LITERAL-BASED TOKENS */
+    
+    #[regex("nil", priority = 40)]
+    Nil, // null value/type
     
     #[regex(r"\d+", priority = 40)]
     Num, // 1, 2, 3, 4; can be narrowed down to any num, unum, or chr type
@@ -208,14 +223,14 @@ pub enum TokenKind {
     )]
     Str, // "hola", "HOLA", "HoLa123", "\""
     
-    #[regex(r#"(<{2}>{2})|(<{2})([^\x00-\x1F]|\\>)+?(>{2})"#, priority = 40)]
+    #[regex(r#"(<<>>)|(<<)([^\x00-\x1F]|\\>)+?(>>)"#, priority = 40)]
     RawStr, // <<hola>>, <<HOLA>>, <<it's "fine"!>>, <<only escape is\>>> (only escape is >)
     // i hope the quirky (raw) string doesn't get interpreted as a separate string inside a normal string hwlp-
     // (or viceversa lmao)
     
     // ONE character or escape
     #[regex(
-        r#"''|'([^'\\\x00-\x1F]|\\(['\\bnfrt]|u[a-fA-F0-9]{4}|x[a-fA-F0-9]{2}))'"#,
+        r#"('')|(')([^'\\\x00-\x1F]|\\(['\\bnfrt]|u[a-fA-F0-9]{4}|x[a-fA-F0-9]{2}))(')"#,
         priority = 40
     )]
     Chr, // 'c', '\u6F', '\\', '\'', '\n'
@@ -228,6 +243,7 @@ pub enum TokenKind {
         // Word Word => 100% identifier then type
         // Word = ... => 100% identifier
         // fun: Word Word -> Word  => 100% identifier, type, and type
+        // Word Word Word => error!!
     // this is because identifiers can't go after another identifier
     #[regex(r#"[\w][\w\d]*"#, priority = 20)]
     Word, // foo, bar_, _baz, bar2, seabun
@@ -247,7 +263,7 @@ pub enum Expr {
     Empty,
     
     /// zero-size value
-    Void,
+    Nil,
     
     /// signed integer
     Num(i128),
@@ -353,9 +369,11 @@ pub enum OpKind {
 
 /// every possible variable kind in Seabun;
 /// these enum fields only contain essential type info
+/// in the case of Rec and Tup, they'd be used 
 #[derive(Clone, Debug, PartialEq)]
 #[repr(u8)]
 pub enum VarKind {
+    Nil, // similar to Rust's unit or C's void
     Num(NBit),  // default = isize
     Unum(NBit), // default = isize
     Dot(NBit),  // default = like fsize; T32 to T128
@@ -378,17 +396,18 @@ pub enum VarKind {
             def rec_b rec:
                 foo str,
                 bar num!.
-
-            let something_a = rec rec_a. ; rec: "", 0
-            let something_b = rec rec_b. ; rec: "", 0
-            show (something_a == something_b). ; "true"
+            
+            let something_a rec rec_a. ; rec rec_a: "", 0
+            let something_b rec rec_b. ; rec rec_b: "", 0
+            show (something_a == something_b) as str. ; false
+            show (something_a == something_b as rec_a) as str. ; true
     */
     // same principle for functions.
     // as the arguments and return type are part of the type, you can cast them
     Fun(HashMap<EcoString, VarKind>, Box<VarKind>),
     
-    // these is the equivalent of a rust unit
-    Void,
+    // user-defined unique type
+    Custom(EcoString),
     
     // resolves in the AST's second pass; if not, throws error
     Unknown,
@@ -405,24 +424,12 @@ pub enum NBit {
     TSize,
 }
 
-/*
-// is the def's variable kind unique?
-#[derive(Clone, Debug, PartialEq)]
-#[repr(u8)]
-pub enum UniqueKind {
-    Yes,
-    No,
-}
-*/
-
-// TODO: use this instead of "is_mut"
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum BindKind {
     Immutable,
     Mutable,
-    /// this bool tells us if it should be a unique tipe
-    Define, // Define (unique by default)
+    Define { unique: bool },
 }
 
 /// converts lex's captures to "Token"s
