@@ -8,9 +8,7 @@
 # to use this shell in IMPURE mode, omit the "--pure" flag
 
 let
-  nixpkgs = fetchTarball {
-    url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
-  };
+  nixpkgs = fetchTarball "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
   system = builtins.currentSystem;
   
   pkgs = import nixpkgs { inherit system; };
