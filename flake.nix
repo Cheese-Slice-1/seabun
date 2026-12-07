@@ -5,7 +5,7 @@
   description = "Seabun development shell/environment; everything included ( + micro)";
   
   inputs = {
-    nixpkgs.url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
+    nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst";
     flake-utils.url = "github:numtide/flake-utils";
   };
   

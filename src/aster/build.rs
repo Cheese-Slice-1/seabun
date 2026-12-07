@@ -63,7 +63,7 @@ pub fn make_ast(tokens: EcoVec<Token>) -> EcoVec<Expr> {
                 
                 println!("{:#?}", r#final);
                 
-                stop_here("fixing the implementation of the aster module");
+                //stop_here("build.rs", "fixing the implementation of the aster module");
                 
                 res.push(r#final);
             }

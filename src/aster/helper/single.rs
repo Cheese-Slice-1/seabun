@@ -1,17 +1,14 @@
 use crate::aster::helper::errors::*;
 use crate::def::{CodePos, Expr, NBit, Token, TokenKind, VarKind};
 
-use ecow::{EcoString, EcoVec};
+use ecow::{EcoString, EcoVec, eco_vec};
 use unescaper::unescape;
 
 // URGENT: migrate to non-recursive asap
 /// precedence-based non-composite expression parser
 pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
-    // expression to return
-    let mut res = Expr::Empty;
-
     if value.is_empty() {
-        return res;
+        return Expr::Empty;
     }
 
     // single token expression
@@ -120,12 +117,14 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
         };
     }
 
-    let mut i: usize = 0;
+    let mut current_expr = Expr::Empty;
     let mut expr_stack = EcoVec::<Expr>::new();
+    let mut level: isize = 0;
 
     // NOTE: the idea is to make "res" recover with merges (like, an operation + value = operation with one operand)
     // instead of the previous recursive calls. that way it also makes it easier to parse sub-values withput worrying
     // about matching closing delimiters :3 (i think??)
+    let mut i: usize = 0;
     while i < value.len() {
         match &value[i] {
             // a parenthesized expression
@@ -142,8 +141,9 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
 
                 //i += parenspan.len();
 
-                expr_stack.push(res);
-                res = Expr::Empty;
+                expr_stack.push(current_expr.clone());
+                level += 1;
+                current_expr = Expr::Empty;
                 // parse_val on everything until a ")"
             }
             
@@ -152,7 +152,7 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                 pos,
                 ..
             } => {
-                
+                unimp(*pos);
             }
 
             Token {
@@ -177,7 +177,7 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                 kind: TokenKind::Word,
                 literal,
                 ..
-            } => res = Expr::Name(literal.clone()),
+            } => current_expr = Expr::Name(literal.clone()),
 
             Token {
                 kind: TokenKind::Num,
@@ -189,39 +189,42 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                         .parse::<i128>()
                         .unwrap_or_else(|_| malformed("num literal", *pos)),
                 );
-                if let Some(last) = expr_stack.pop() {
-                    match last {
-                        Expr::MatOp {left, right, op } if !left.empty() && right.empty()
-                        => expr_stack.push(Expr::MatOp {
-                            left: left,
-                            right: Box::new(num),
-                            op: op,
-                        }),
-                        
-                        Expr::LogOp { left, right, op } if !left.empty() && right.empty()
-                        => expr_stack.push(Expr::LogOp {
-                            left: left,
-                            right: Box::new(num),
-                            op: op,
-                        }),
-                        
-                        Expr::BitOp { left, right, op } if !left.empty() && right.empty()
-                        => expr_stack.push(Expr::BitOp {
-                            left: left,
-                            right: Box::new(num),
-                            op: op,
-                        }),
-                        
-                        Expr::Access { from, get } if !from.empty() && get.empty()
-                        => expr_stack.push(Expr::Access {
-                            from: from,
-                            get: Box::new(num),
-                        }),
-                        
-                        _ => unimp(*pos),
-                    }
+                
+                let last = if !current_expr.empty() {
+                    current_expr.clone()
                 } else {
-                    expr_stack.push(num);
+                    expr_stack.pop().unwrap_or_else(|| Expr::Empty)
+                };
+                
+                match last {
+                    Expr::MatOp {left, right, op } if !left.empty() && right.empty()
+                    => current_expr = Expr::MatOp {
+                        left: left,
+                        right: Box::new(num),
+                        op: op,
+                    },
+                    
+                    Expr::LogOp { left, right, op } if !left.empty() && right.empty()
+                    => current_expr = Expr::LogOp {
+                        left: left,
+                        right: Box::new(num),
+                        op: op,
+                    },
+                    
+                    Expr::BitOp { left, right, op } if !left.empty() && right.empty()
+                    => current_expr = Expr::BitOp {
+                        left: left,
+                        right: Box::new(num),
+                        op: op,
+                    },
+                    
+                    Expr::Access { from, get } if !from.empty() && get.empty()
+                    => current_expr = Expr::Access {
+                        from: from,
+                        get: Box::new(num),
+                    },
+                    
+                    _ => unimp(*pos),
                 }
             }
 
@@ -233,11 +236,16 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
 
             Token {
                 kind: TokenKind::ExprEnd,
+                pos,
                 ..
             } => {
+                current_expr = expr_stack.pop().unwrap_or_else(|| malformed("expression (value empty)", *pos));
+                
                 // URGENT: just no. make it work with non-recursive approach.
-                if expr_stack.len() < 1 {
-                    return res;
+                if expr_stack.len() < 1 && level < 1 {
+                    println!("{}, {}", expr_stack.len(), level);
+                    unimp(*pos)
+                    //break;
                 } else {
                     unimp(errpos);
                 }
@@ -257,14 +265,14 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
             - RParen => decrease expr_stack.len(). return when 0, error if less
     */
     
-    //unimplemented!();
+    unimplemented!();
     
-    if !res.empty() {
-        return res;
+    if expr_stack.len() == 0 && !current_expr.empty() {
+        return current_expr;
     } else {
         return expr_stack
             .pop()
-            .unwrap_or_else(|| stop_here("idk what's happening but the parser is doing Things TM"));
+            .unwrap_or_else(|| stop_here("single.rs", "idk what's happening but the parser is doing Things TM"));
     }
 }
 
@@ -290,14 +298,13 @@ pub fn to_varkind(toks: EcoVec<Token>, errpos: CodePos) -> VarKind {
     // TODO: implement complex types like funs, recs, arrays, etc.
     // very important so remember eh?
 
-    let mut ret = VarKind::Unknown;
+    let mut detected_t = VarKind::Unknown;
+    let mut level: isize = 0; // how deep are we?
 
     // FIXME: "make it loop goddamnit!! you dumb slice of cheese!!!" - you, probably
     for (i, tok) in toks.iter().enumerate() {
         println!("{i}) {tok:#?}");
         
-        let mut detected_t = VarKind::Unknown;
-        let mut level = 0; // how deep are we?
         
         match tok {
             Token {
@@ -306,7 +313,9 @@ pub fn to_varkind(toks: EcoVec<Token>, errpos: CodePos) -> VarKind {
                 ..
             } => {
                 match detected_t {
-                    Ptr(kind) if *kind == VarKind::Unknown => detected_t = Box::
+                    VarKind::Unknown => detected_t = VarKind::Tuple(eco_vec![]),
+                    VarKind::Ptr(kind) if *kind == VarKind::Unknown => detected_t = VarKind::Ptr(Box::new(VarKind::Tuple(eco_vec![]))),
+                    _ => unimp(*pos),
                 }
                 
                 level += 1;

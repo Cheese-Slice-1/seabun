@@ -26,7 +26,7 @@ def my_record rec: x dot, y dot.
 def my_normal_fun fun: num.
 def my_unique_fun fun -> num.
 def my_cool_fun fun: num -> num.
-def result enum: <|ok, error|>. ; an enum; defaults to unum representation
+def result <|ok, error|>. ; an enum; defaults to unum representation
 
 ; goal: simple compound expressions as a value
 ;let c = 1 + 2.
@@ -59,3 +59,4 @@ def result enum: <|ok, error|>. ; an enum; defaults to unum representation
 ;    show "i am a seabun program\n".
 ;    show "have a nice day!\n"
 ;}
+
