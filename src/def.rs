@@ -165,7 +165,10 @@ pub enum TokenKind {
     Mut, // mutable binding declaration
     
     #[regex("def", priority = 60)]
-    Def, // type definition
+    Def, // unique type definition
+    
+    #[regex("alias", priority = 60)]
+    Alias, // non-unique type definition
     
     #[regex("fun", priority = 60)]
     Fun, // function literal; fun: parameter type, ... -> type
@@ -367,23 +370,26 @@ pub enum OpKind {
 }
 */
 
-/// every possible variable kind in Seabun;
-/// these enum fields only contain essential type info
-/// in the case of Rec and Tup, they'd be used 
+/// every possible variable kind in seabun;
+/// these enum fields only contain the bare minimum in type info
 #[derive(Clone, Debug, PartialEq)]
 #[repr(u8)]
 pub enum VarKind {
-    Nil, // similar to Rust's unit or C's void
+    Nil,        // similar to Rust's unit or C's void
     Num(NBit),  // default = isize
     Unum(NBit), // default = isize
     Dot(NBit),  // default = like fsize; T32 to T128
     Str(NBit),  // default = like [u8]; up to T32
     Chr(NBit),  // default = u8; up to T32
-    Bln(NBit),  // just bool
+    Bln(NBit),  // default = b8
     
-    Ref(Box<VarKind>),        // reference to a type
-    Arr(Box<VarKind>, usize), // the usize is the number of elements of the array
-    Tup(EcoVec<VarKind>),
+    Ptr(Box<VarKind>), // pointer to a type
+    Array {
+        kind: Box<VarKind>,
+        size: usize, // number of elements of the array
+    },
+    Slice(Box<VarKind>),
+    Tuple(EcoVec<VarKind>),
     
     // records may only differ in property names.
     // as they are part of the type itself, it's easy to compare them and cast them
@@ -404,10 +410,13 @@ pub enum VarKind {
     */
     // same principle for functions.
     // as the arguments and return type are part of the type, you can cast them
-    Fun(HashMap<EcoString, VarKind>, Box<VarKind>),
+    Fun {
+        takes: EcoVec<VarKind>,
+        returns: Box<VarKind>,
+    },
     
-    // user-defined unique type
-    Custom(EcoString),
+    // custom unique type
+    Custom(EcoString), // any is a custom type
     
     // resolves in the AST's second pass; if not, throws error
     Unknown,

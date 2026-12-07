@@ -9,6 +9,7 @@ clippy-full:
 check:
     cargo check
 
+# conveniency wrapper for `cargo run` with default source file
 run file="ideas/parsed.cbun":
     cargo run -- {{file}}
 

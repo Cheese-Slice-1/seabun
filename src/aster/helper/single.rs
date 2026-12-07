@@ -283,7 +283,7 @@ pub fn to_varkind(toks: EcoVec<Token>, errpos: CodePos) -> VarKind {
             "chr" => VarKind::Chr(NBit::T8),
             "str" => VarKind::Str(NBit::T8),
             "bln" => VarKind::Bln(NBit::T8),
-            _ => VarKind::Custom(tok.literal), // non-primitive (custom/alias)
+            _ => VarKind::Custom(tok.literal.clone()), // non-primitive (custom/alias)
         };
     }
 
@@ -301,13 +301,19 @@ pub fn to_varkind(toks: EcoVec<Token>, errpos: CodePos) -> VarKind {
         
         match tok {
             Token {
-                kind: TokenKind::LDblBracket,
+                kind: TokenKind::LDblBrace,
                 pos,
                 ..
-            } => unimp(*pos),
+            } => {
+                match detected_t {
+                    Ptr(kind) if *kind == VarKind::Unknown => detected_t = Box::
+                }
+                
+                level += 1;
+            },
             
             Token {
-                kind: TokenKind::RDblBracket,
+                kind: TokenKind::RDblBrace,
                 pos,
                 ..
             } => unimp(*pos),

@@ -45,9 +45,10 @@ pub fn make_ast(tokens: EcoVec<Token>) -> EcoVec<Expr> {
 
                 let bind_kind = match &literal[..] {
                     // NOTE: don't use kind. do not. please.
-                    "mut" => BindKind::Mutable, // mutable
-                    "let" => BindKind::Immutable,    // mutablen't (badum tsss)
-                    "def" => BindKind::Define,   // mutablen't and a "typedef" (b a d u m   t s s s)
+                    "mut" => BindKind::Mutable,                    // mutable
+                    "let" => BindKind::Immutable,                  // mutablen't (badum tsss)
+                    "def" => BindKind::Define { unique: true },    // mutablen't and a "typedef" (b a d u m   t s s s)
+                    "alias" => BindKind::Define { unique: false }, // mutablen't and a "typedef" (b a d u m   t s s s)
                     _ => panic!("this shouldn't happen!! wtf!!!!"),
                 };
 

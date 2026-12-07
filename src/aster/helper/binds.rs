@@ -62,12 +62,15 @@ pub fn parse_bind(tokens: EcoVec<Token>, bind_kind: BindKind) -> (usize, Expr) {
 
     //println!("{:?}\n{:?}\n{:#?}\n", &name, &kind, &value);
 
-    let value = match bind_kind {
-        BindKind::Define => Box::new(Expr::Empty),
-        _ => Box::new(parse_val(
-            (*value.unwrap_or_else(|| malformed("declaration", errpos))).into(), // sorry for the nesting ;^;
+    let parsed_value = match value {
+        Some(toks) => Box::new(parse_val(
+            toks.into(),
             errpos,
         )),
+        None => match bind_kind {
+            BindKind::Define { .. } => Box::new(Expr::Empty),
+            _ => malformed("declaration", errpos),
+        },
     };
 
     (
@@ -75,7 +78,7 @@ pub fn parse_bind(tokens: EcoVec<Token>, bind_kind: BindKind) -> (usize, Expr) {
         Expr::Bind {
             id: name.unwrap().literal.clone(),
             kind: (bind_kind, holds),
-            val: value,
+            val: parsed_value,
         },
     )
 }
