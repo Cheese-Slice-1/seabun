@@ -3,7 +3,7 @@
 # seabun!
 
 <p align="center">
-    <img src="images/seabun.png" alt="seabun logo. a rounded sea bunny shape with a wave-like pattern in the middle of the face." width="450" height="450">
+    <img src="images/seabun.png" alt="seabun logo. a rounded sea bunny shape with a wave-like pattern in the middle of the face." width="450px" height="450px">
 </p>
 
 -----
