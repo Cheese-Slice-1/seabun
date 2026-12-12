@@ -17,7 +17,7 @@ use crate::def::*;
 /// creates a very primitive ast
 pub fn make_ast(tokens: EcoVec<Token>) -> EcoVec<Expr> {
     let mut i: usize = 0; // boring index
-    let mut res = EcoVec::<Expr>::new(); // the resulting AST (nodes)ss
+    let mut ast = EcoVec::<Expr>::new(); // the resulting AST (nodes)ss
 
     while i < tokens.len() {
         match &tokens[i] {
@@ -63,9 +63,9 @@ pub fn make_ast(tokens: EcoVec<Token>) -> EcoVec<Expr> {
                 
                 println!("{:#?}", r#final);
                 
-                //stop_here("build.rs", "fixing the implementation of the aster module");
+                stop_here("build.rs:66", "fixing the implementation of the aster module");
                 
-                res.push(r#final);
+                ast.push(r#final);
             }
             
             Token {
@@ -80,7 +80,7 @@ pub fn make_ast(tokens: EcoVec<Token>) -> EcoVec<Expr> {
                     .collect::<EcoVec<Token>>();
                 i += rebind.len() - 1;
 
-                res.push(parse_rebind(rebind));
+                ast.push(parse_rebind(rebind));
             }
             
             /* ERROR */
@@ -92,15 +92,15 @@ pub fn make_ast(tokens: EcoVec<Token>) -> EcoVec<Expr> {
             } => unknown(literal, *pos),
             
             /* NOTHING */
-            _ => {}
+            _ => unimp(tokens[i].pos),
         }
         
-        //println!("{:#?}\n", res.last());
+        //println!("{:#?}\n", ast.last());
         
         i += 1;
     }
 
-    res
+    ast
 }
 
 /*

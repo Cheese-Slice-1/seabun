@@ -6,11 +6,12 @@ use unescaper::unescape;
 
 // URGENT: migrate to non-recursive asap
 /// precedence-based non-composite expression parser
-pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
+pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> (usize, Expr) {
     if value.is_empty() {
-        return Expr::Empty;
+        return (0, Expr::Empty);
     }
 
+    /*
     // single token expression
     // URGENT: remove in favor of purely loop-based parsing
     if value.len() == 1 {
@@ -22,41 +23,41 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                 kind: TokenKind::Word,
                 literal,
                 ..
-            } => Expr::Name(literal.clone()),
+            } => (1, Expr::Name(literal.clone())),
 
             // a integer
             Token {
                 kind: TokenKind::Num,
                 literal,
                 pos,
-            } => Expr::Num(
+            } => (1, Expr::Num(
                 literal
                     .parse::<i128>()
                     .unwrap_or_else(|_| malformed("num literal", *pos)),
-            ),
+            )),
 
             // a float
             Token {
                 kind: TokenKind::Dot,
                 literal,
                 pos,
-            } => Expr::Dot(
+            } => (1, Expr::Dot(
                 literal
                     .replace("d", ".")
                     .parse::<f64>()
                     .unwrap_or_else(|_| malformed("dot literal", *pos)),
-            ),
+            )),
 
             // a boolean
             Token {
                 kind: TokenKind::Bln,
                 literal,
                 pos,
-            } => Expr::Bln(match &literal[..] {
+            } => (1, Expr::Bln(match &literal[..] {
                 "yes" | "true" => true,
                 "no" | "false" => false,
                 _ => malformed("bln literal", *pos),
-            }),
+            })),
 
             // a character literal
             Token {
@@ -70,7 +71,7 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                     .next()
                     .unwrap_or('\x00');
 
-                Expr::Chr(raw as u32)
+                (1, Expr::Chr(raw as u32))
             }
 
             // do NOT try collapse them into one
@@ -89,7 +90,7 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
 
                 println!("{unescaped}");
 
-                Expr::Str(unescaped.into())
+                (1, Expr::Str(unescaped.into()))
             }
             Token {
                 kind: TokenKind::RawStr,
@@ -105,7 +106,7 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
 
                 println!("{unescaped}");
 
-                Expr::Str(unescaped.into())
+                (1, Expr::Str(unescaped.into()))
             }
 
             Token {
@@ -113,9 +114,10 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                 ..
             } => malformed("expression (no opening parentheses)", errpos),
 
-            _ => malformed("or unimplemented expression", errpos), // TODO: parse other single-token expressions
+            _ => malformed("or unimplemented expression", errpos),
         };
     }
+    */
 
     let mut current_expr = Expr::Empty;
     let mut expr_stack = EcoVec::<Expr>::new();
@@ -124,27 +126,28 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
     // NOTE: the idea is to make "res" recover with merges (like, an operation + value = operation with one operand)
     // instead of the previous recursive calls. that way it also makes it easier to parse sub-values withput worrying
     // about matching closing delimiters :3 (i think??)
-    let mut i: usize = 0;
-    while i < value.len() {
-        match &value[i] {
+    // TODO: adapt single token branches from above but here and for variable token number.
+    let mut length: usize = 0; // length in tokens of the value
+    while length < value.len() {
+        match &value[length] {
+            Token {
+                kind: TokenKind::Error,
+                literal,
+                pos,
+            } => unknown(literal, *pos),
+            
             // a parenthesized expression
             Token {
                 kind: TokenKind::LParen,
                 pos,
                 ..
             } => {
-                //let parenspan = value[i..] // sub tokens to parse
-                //    .iter()
-                //    .take_while(|tok| tok.kind != TokenKind::ExprEnd)
-                //    .cloned()
-                //    .collect::<EcoVec<Token>>();
-
-                //i += parenspan.len();
-
-                expr_stack.push(current_expr.clone());
+                if !current_expr.empty() {
+                    expr_stack.push(current_expr.clone());
+                    current_expr = Expr::Empty;
+                }
+                
                 level += 1;
-                current_expr = Expr::Empty;
-                // parse_val on everything until a ")"
             }
             
             Token {
@@ -160,6 +163,8 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                 pos,
                 ..
             } => {
+                unimp(*pos);
+                
                 if expr_stack.len() < 1 {
                     malformed("parenthesized expression", *pos);
                 }
@@ -169,8 +174,6 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                         eprintln!("None on expr_stack after checking, wtf?");
                         std::process::exit(3)
                     });
-                
-                unimp(*pos);
             }
 
             Token {
@@ -197,6 +200,11 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                 };
                 
                 match last {
+                    Expr::Empty // first expression being parsed
+                    => {
+                        current_expr = num;
+                    }
+                    
                     Expr::MatOp {left, right, op } if !left.empty() && right.empty()
                     => current_expr = Expr::MatOp {
                         left: left,
@@ -224,89 +232,109 @@ pub fn parse_val(value: EcoVec<Token>, errpos: CodePos) -> Expr {
                         get: Box::new(num),
                     },
                     
-                    _ => unimp(*pos),
+                    _ => {
+                        println!("single.rs:239-240");
+                        unimp(*pos)
+                    },
                 }
             }
-
-            Token {
-                kind: TokenKind::Error,
-                literal,
-                pos,
-            } => unknown(&value[i].literal, value[i].pos),
 
             Token {
                 kind: TokenKind::ExprEnd,
                 pos,
                 ..
             } => {
-                current_expr = expr_stack.pop().unwrap_or_else(|| malformed("expression (value empty)", *pos));
-                
-                // URGENT: just no. make it work with non-recursive approach.
+                // URGENT: make it work with non-recursive approach.
+                //println!("expr_stack.len(): {}\nlevel: {}\ncurrent_expr: {:?}\nexpr_stack: {:?}\n", expr_stack.len(), level, current_expr, expr_stack);
                 if expr_stack.len() < 1 && level < 1 {
-                    println!("{}, {}", expr_stack.len(), level);
-                    unimp(*pos)
-                    //break;
+                    //stop_here("single.rs:250", "testing parse_val")
+                    break;
                 } else {
                     unimp(errpos);
                 }
             }
 
-            _ => malformed("expression (if malformed, probably missing a delimeter)", value[0].pos),
+            _ => malformed("expression (probably missing a delimeter)", value[0].pos),
         }
 
-        i += 1;
+        length += 1;
     }
 
     /*
         ideas:
             - parse tokens as if they were characters
-            - no operator precedence; pure LtR with precedence for parenthesized expressions
+            - no operator precedence; pure LtR, only parenthesized expressions have precedence
             - LParen => increase expr_stack.len()
             - RParen => decrease expr_stack.len(). return when 0, error if less
     */
     
-    unimplemented!();
+    //unimp(errpos);
     
-    if expr_stack.len() == 0 && !current_expr.empty() {
-        return current_expr;
+    if expr_stack.len() < 1 && !current_expr.empty() {
+        return (length, current_expr);
     } else {
-        return expr_stack
-            .pop()
-            .unwrap_or_else(|| stop_here("single.rs", "idk what's happening but the parser is doing Things TM"));
+        panic!("what the hell man");
     }
 }
 
 pub fn to_varkind(toks: EcoVec<Token>, errpos: CodePos) -> VarKind {
     // predefined literals
-    if toks.len() <= 1 {
-        let Some(tok) = toks.first() else {
-            return VarKind::Unknown;
-        };
-
-        return match &tok.literal[..] {
-            "nil" => VarKind::Nil,
-            "num" => VarKind::Num(NBit::TSize),
-            "unum" => VarKind::Unum(NBit::TSize),
-            "dot" => VarKind::Dot(NBit::TSize),
-            "chr" => VarKind::Chr(NBit::T8),
-            "str" => VarKind::Str(NBit::T8),
-            "bln" => VarKind::Bln(NBit::T8),
-            _ => VarKind::Custom(tok.literal.clone()), // non-primitive (custom/alias)
-        };
-    }
+    //if toks.len() <= 1 {
+    //    let Some(tok) = toks.first() else {
+    //        return VarKind::Unknown;
+    //    };
+    //    
+    //    return match &tok.literal[..] {
+    //        "nil" => VarKind::Nil,
+    //        "num" => VarKind::Num(NBit::TSize),
+    //        "unum" => VarKind::Unum(NBit::TSize),
+    //        "dot" => VarKind::Dot(NBit::TSize),
+    //        "chr" => VarKind::Chr(NBit::T8),
+    //        "str" => VarKind::Str(NBit::T8),
+    //        "bln" => VarKind::Bln(NBit::T8),
+    //        _ => VarKind::Custom(tok.literal.clone()), // non-primitive (custom/alias)
+    //    };
+    //}
 
     // TODO: implement complex types like funs, recs, arrays, etc.
     // very important so remember eh?
 
     let mut detected_t = VarKind::Unknown;
-    let mut level: isize = 0; // how deep are we?
+    let mut level: usize = 0; // how deep are we?
 
     // FIXME: "make it loop goddamnit!! you dumb slice of cheese!!!" - you, probably
     for (i, tok) in toks.iter().enumerate() {
-        println!("{i}) {tok:#?}");
-        
+        //println!("{i}.1) {tok:#?}");
         
         match tok {
+            Token {
+                kind: TokenKind::ExprEnd,
+                pos,
+                ..
+            } => if level < 1 {
+                return detected_t;
+            } else {
+                unimp(*pos);
+            }
+            
+            Token { kind: TokenKind::Nil, .. } => detected_t = VarKind::Nil,
+            
+            Token {
+                kind: TokenKind::Word,
+                literal,
+                ..
+            } => {
+                detected_t = match &literal[..] {
+                    "num" => VarKind::Num(NBit::T32),
+                    "unum" => VarKind::Unum(NBit::T32),
+                    "dot" => VarKind::Dot(NBit::T32),
+                    "chr" => VarKind::Chr(NBit::T8),
+                    "str" => VarKind::Str(NBit::T8),
+                    "bln" => VarKind::Bln(NBit::T8),
+                    _ => VarKind::Custom(tok.literal.clone()), // non-primitive (custom/alias)
+                };
+            }
+            
             Token {
                 kind: TokenKind::LDblBrace,
                 pos,
@@ -335,11 +363,15 @@ pub fn to_varkind(toks: EcoVec<Token>, errpos: CodePos) -> VarKind {
             
             _ => unimp(errpos),
         }
+        
+        println!("\"{}\" changes detected_t to {:?}", tok.literal, detected_t);
     }
 
-    unimp(errpos)
+    //unimp(errpos)
+    detected_t
 }
 
+#[inline]
 pub fn unbun_str(kind: TokenKind, string: &EcoString, pos: CodePos) -> EcoString {
     match kind {
         TokenKind::Str => {

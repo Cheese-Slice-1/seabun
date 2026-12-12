@@ -22,8 +22,8 @@ pub fn unimp(pos: CodePos) -> ! {
 
 #[allow(unused)]
 #[inline]
-pub fn stop_here(file: &str, msg: &str) -> ! {
-    eprintln!("testing smth, stopping exec from {file}!!\n{msg}");
+pub fn stop_here(file: &str, message: &str) -> ! {
+    eprintln!("testing smth, stopping exec from {file}!!\n{message}");
     exit(2)
 }
 

@@ -14,6 +14,6 @@ let initial = '\x73'. ; chr (usu. c8) by default
 ;let hello = "hello\tescaped" ; should give error, as for now i have yet to implement it
 mut world = <<world \n\o\t \e\s\c\a\p\e\d>>.
 
-;def int num. ; type binding
+def int num. ; type binding
 ;def cchar n8.
 

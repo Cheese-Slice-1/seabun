@@ -13,7 +13,7 @@ let
   
   pkgs = import nixpkgs { inherit system; };
   
-  llvm21 = pkgs.llvmPackages_21;
+  llvmP = pkgs.llvmPackages_23;
 in
 pkgs.mkShell {
   name = "seabun-dev-shell";
@@ -31,9 +31,9 @@ pkgs.mkShell {
     clippy
     
     # LLVM stuff
-    llvm21.lld
-    llvm21.libllvm
-    llvm21.llvm
+    llvmP.lld
+    llvmP.libllvm
+    llvmP.llvm
   ];
   
   shellHook = ''

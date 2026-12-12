@@ -204,7 +204,7 @@ pub enum TokenKind {
     In, // x in [1, 2, 3], x in 1,,4
     
     #[regex("do", priority = 60)]
-    Do, // single-expression code block
+    Do, // single-expression code block, for convenience
     
     #[regex("get", priority=60)]
     Get, // planned module import keyword
@@ -293,9 +293,6 @@ pub enum Expr {
     // ----- SIMPLE COMPOUND EXPRESSIONS -----
     // they produce a concrete value and kind
     
-    /// code blocks produce either 
-    Block(EcoVec<Expr>),
-    
     /// tuple literal. e.g: {{1, 2}}, {{'a', 62, }}
     Tup(EcoVec<Expr>),
     
@@ -305,13 +302,13 @@ pub enum Expr {
     /// record literal. e.g: rec: x num!
     Rec(HashMap<EcoString, (Expr, VarKind)>), // TODO: figure out if this would work
     
-    /// field/element access literal. e.g: a#b, a[1], a{{1}}
+    /// field/element access literal. e.g: a#b, a[1], a{{1}} (or a#1)
     Access {
         from: Box<Expr>, // name, array,
         get: Box<Expr>,
     },
     
-    /// function literal. e.g: fun: arg num do, fun -> chr do, fun: arg num -> chr do
+    /// function literal. e.g: fun: arg num do ..., fun -> chr do ..., fun: arg num -> chr do ...
     Fun {
         kind: VarKind,                              // return type
         args: (usize, HashMap<EcoString, VarKind>), // argument types + names
@@ -345,6 +342,9 @@ pub enum Expr {
     
     // ----- COMPLEX COMPOUND EXPRESSIONS -----
     // they produce an Expr::Empty value and a VarType::Unknown kind (tl;dr: can't be values)
+    
+    /// code blocks may or may not produce a value
+    Block(EcoVec<Expr>),
     
     /// represents a new push to the stack, allocation on the heap, or type definition
     Bind {
@@ -474,6 +474,37 @@ impl Expr {
     pub fn empty(&self) -> bool {
         *self == Self::Empty
     }
+    
+    // URGENT: finish implementing merge function, it's critical
+    pub fn merge(self, other: Self, errpos: CodePos) -> Option<Self> {
+        unimplemented!();
+        
+        if other.empty() { return None; }
+        
+        return match self {
+            Self::Block(exprs) => {
+                exprs.push(other);
+                Some(Self::Block(exprs))
+            }
+            
+            Self::Tup(exprs) => {
+                exprs.push(other);
+                Some(Self::Tup(exprs))
+            }
+            
+            Self::Arr(exprs, kind) => {
+                // TODO: should check kind. how? idfk.
+                exprs.push(other);
+                Some(Self::Arr(exprs, kind))
+            }
+            
+            _ => unimplemented!(),
+        };
+    }
+    
+    // TODO: implement function that detect's an expression's VarKind
+    // ooooor check if the generated Expr-s are OK in a "second pass" AST check function
+    // (^^^ not implemented for Expr obviously)
 }
 
 impl std::fmt::Display for CodePos {
@@ -502,6 +533,7 @@ macro_rules! get_t {
     };
 }
 
+/*
 // TODO: GET RID OF THIS AAAAAAAAAAAAAAAAAAAAAAAAAAAAH
 /// array holding all types of token that throw an error when a
 /// literal precedes them (e.g. 1 + 1 => "1" is the prefix of "+")
@@ -518,4 +550,5 @@ pub const NO_VAL_PREFIX: [TokenKind; 9] = [
     TokenKind::Fun,
     TokenKind::Word,
 ];
+*/
 

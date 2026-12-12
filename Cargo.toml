@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 ecow = "0.3.1"
-llvm-sys = "211"
-logos = "0.16.1"
+llvm-sys = "231"
+logos = "0.16.2"
 unescaper = "0.2.0"
 
